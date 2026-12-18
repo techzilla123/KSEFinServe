@@ -1109,7 +1109,7 @@ export default function App() {
                                   ×
                                 </button>
                               )}
-                              <span className="story-caption">MY STORY</span>
+                              
                             </Button>
             </div>
             <div className="about-identity">

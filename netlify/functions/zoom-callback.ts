@@ -7,9 +7,64 @@ const ZOOM_REDIRECT_URI = process.env.ZOOM_REDIRECT_URI!;
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
 const ADMIN_EMAIL = "admin@ksefinserve.com";
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  console.error(
+    "Missing Supabase env vars: VITE_SUPABASE_URL =",
+    SUPABASE_URL ? "set" : "MISSING",
+    "| SUPABASE_SERVICE_ROLE_KEY =",
+    SUPABASE_SERVICE_ROLE_KEY ? "set" : "MISSING",
+  );
+}
+
+const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  : null;
+
+/**
+ * Persist Zoom tokens for the admin user.
+ *
+ * Uses select-then-update/insert rather than `upsert(onConflict)` because the
+ * latter needs a UNIQUE constraint on the conflict column, which the setup SQL
+ * did not originally create. This works either way and never fails on a
+ * duplicate row.
+ */
+async function storeTokens(tokens: {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}): Promise<{ error: { message: string; code?: string } | null }> {
+  if (!supabase) return { error: { message: "Supabase client not configured" } };
+
+  const expiresAt = Date.now() + tokens.expires_in * 1000;
+  const payload = {
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_at: expiresAt,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data: existing } = await supabase
+    .from("zoom_tokens")
+    .select("id")
+    .eq("user_id", ADMIN_EMAIL)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase
+      .from("zoom_tokens")
+      .update(payload)
+      .eq("user_id", ADMIN_EMAIL);
+    return { error };
+  }
+
+  const { error } = await supabase.from("zoom_tokens").insert({
+    user_id: ADMIN_EMAIL,
+    ...payload,
+  });
+  return { error };
+}
 
 export default async (req: Request, context: Context) => {
   const url = new URL(req.url);
@@ -22,6 +77,13 @@ export default async (req: Request, context: Context) => {
 
   if (!code) {
     return new Response("Missing authorization code", { status: 400 });
+  }
+
+  if (!supabase) {
+    return new Response(
+      "Server misconfigured: missing SUPABASE_SERVICE_ROLE_KEY (redeploy after setting the env var)",
+      { status: 500 }
+    );
   }
 
   try {
@@ -44,22 +106,15 @@ export default async (req: Request, context: Context) => {
     }
 
     // Store tokens in Supabase
-    const expiresAt = Date.now() + tokens.expires_in * 1000;
-    const { error: upsertError } = await supabase
-      .from("zoom_tokens")
-      .upsert(
-        {
-          user_id: ADMIN_EMAIL,
-          access_token: tokens.access_token,
-          refresh_token: tokens.refresh_token,
-          expires_at: expiresAt,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
+    const { error: storeError } = await storeTokens(tokens);
 
-    if (upsertError) {
-      console.error("Failed to store Zoom tokens:", upsertError);
+    if (storeError) {
+      console.error(
+        "Failed to store Zoom tokens:",
+        storeError.code ?? "",
+        storeError.message,
+        storeError
+      );
       return new Response("Failed to store tokens", { status: 500 });
     }
 

@@ -7,9 +7,54 @@ const ZOOM_CLIENT_SECRET = process.env.ZOOM_CLIENT_SECRET!;
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  : null;
 
 const ADMIN_EMAIL = "admin@ksefinserve.com";
+
+/**
+ * Persist Zoom tokens for the admin user.
+ *
+ * Select-then-update/insert rather than `upsert(onConflict)` because the latter
+ * needs a UNIQUE constraint on user_id, which the setup SQL did not always
+ * create. This never fails on a duplicate row.
+ */
+async function storeTokens(tokens: {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}): Promise<void> {
+  if (!supabase) return;
+
+  const expiresAt = Date.now() + tokens.expires_in * 1000;
+  const payload = {
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_at: expiresAt,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data: existing } = await supabase
+    .from("zoom_tokens")
+    .select("id")
+    .eq("user_id", ADMIN_EMAIL)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase
+      .from("zoom_tokens")
+      .update(payload)
+      .eq("user_id", ADMIN_EMAIL);
+    if (error) console.error("Failed to update Zoom tokens:", error.code, error.message);
+  } else {
+    const { error } = await supabase.from("zoom_tokens").insert({
+      user_id: ADMIN_EMAIL,
+      ...payload,
+    });
+    if (error) console.error("Failed to insert Zoom tokens:", error.code, error.message);
+  }
+}
 
 async function refreshAccessToken(refreshToken: string): Promise<{ access_token: string; refresh_token: string; expires_in: number } | null> {
   try {
@@ -18,7 +63,7 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
       {
         method: "POST",
         headers: {
-          Authorization: `Basic ${btoa(`${ZOOM_CLIENT_ID}:${ZOOM_CLIENT_SECRET}`)}`,
+          Authorization: *** ${btoa(`${ZOOM_CLIENT_ID}:${ZOOM_CLIENT_SECRET}`)}`,
           "Content-Type": "application/x-www-form-urlencoded",
         },
       }
@@ -32,19 +77,7 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
     }
 
     // Store refreshed tokens
-    const expiresAt = Date.now() + tokens.expires_in * 1000;
-    await supabase
-      .from("zoom_tokens")
-      .upsert(
-        {
-          user_id: ADMIN_EMAIL,
-          access_token: tokens.access_token,
-          refresh_token: tokens.refresh_token,
-          expires_at: expiresAt,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
+    await storeTokens(tokens);
 
     return tokens;
   } catch (err) {
@@ -54,6 +87,11 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
 }
 
 async function getValidAccessToken(): Promise<string | null> {
+  if (!supabase) {
+    console.error("Missing SUPABASE_SERVICE_ROLE_KEY env var");
+    return null;
+  }
+
   const { data, error } = await supabase
     .from("zoom_tokens")
     .select("access_token, refresh_token, expires_at")

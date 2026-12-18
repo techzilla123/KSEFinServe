@@ -19,8 +19,21 @@ CREATE TABLE IF NOT EXISTS public.zoom_tokens (
 );
 
 -- Index for faster lookups
-CREATE INDEX IF NOT EXISTS idx_zoom_tokens_user_id ON public.zoom_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_zoom_tokens_expires_at ON public.zoom_tokens(expires_at);
+
+-- UNIQUE constraint on user_id, required by the UPSERT ... ON CONFLICT (user_id)
+-- used by the Netlify functions. A plain index is NOT enough for ON CONFLICT.
+-- Dedupe first so this can be re-run safely on a table that already has rows.
+DELETE FROM public.zoom_tokens t
+USING public.zoom_tokens t2
+WHERE t.user_id = t2.user_id
+  AND t.id <> t2.id
+  AND t.updated_at < t2.updated_at;
+
+ALTER TABLE public.zoom_tokens
+  DROP CONSTRAINT IF EXISTS zoom_tokens_user_id_key;
+ALTER TABLE public.zoom_tokens
+  ADD CONSTRAINT zoom_tokens_user_id_key UNIQUE (user_id);
 
 -- RLS policies
 ALTER TABLE public.zoom_tokens ENABLE ROW LEVEL SECURITY;

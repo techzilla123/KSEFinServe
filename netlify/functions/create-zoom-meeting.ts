@@ -63,7 +63,7 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
       {
         method: "POST",
         headers: {
-          Authorization: *** ${btoa(`${ZOOM_CLIENT_ID}:${ZOOM_CLIENT_SECRET}`)}`,
+          Authorization: `Basic ${btoa(`${ZOOM_CLIENT_ID}:${ZOOM_CLIENT_SECRET}`)}`,
           "Content-Type": "application/x-www-form-urlencoded",
         },
       }

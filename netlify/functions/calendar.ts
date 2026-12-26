@@ -49,8 +49,18 @@ function getCalendar() {
 
 // ===== HELPERS =====
 function parseDateInZone(dateStr: string, zone: string): Date {
-  // dateStr is YYYY-MM-DD, treat as local date in zone at midnight
-  return new Date(`${dateStr}T00:00:00`);
+  // Convert a wall-clock date in `zone` to an instant. Never rely on the
+  // function host's timezone (Netlify runs in UTC).
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const utcGuess = new Date(Date.UTC(year, month - 1, day));
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(utcGuess);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const representedUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  const offset = representedUtc - utcGuess.getTime();
+  return new Date(utcGuess.getTime() - offset);
 }
 
 function formatTimeInZone(date: Date, zone: string): string {
@@ -64,6 +74,14 @@ function formatTimeInZone(date: Date, zone: string): string {
 
 function getDayName(date: Date): string {
   return date.toLocaleDateString("en-US", { weekday: "long", timeZone: CLIENT_TIMEZONE });
+}
+
+function dateInZone(date: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 function getTimezoneOffsetHours(dateStr: string): number {
@@ -146,8 +164,10 @@ function generateSlotsForDate(dateStr: string): Array<{ start: Date; end: Date; 
 
 async function getBusySlots(calendar: calendar_v3.Calendar, calendarId: string, dateStr: string): Promise<Array<{ start: Date; end: Date }>> {
   const dayStart = parseDateInZone(dateStr, CLIENT_TIMEZONE);
-  const dayEnd = new Date(dayStart);
-  dayEnd.setHours(23, 59, 59, 999);
+  const nextDate = new Date(`${dateStr}T12:00:00Z`);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+  const nextDateStr = nextDate.toISOString().slice(0, 10);
+  const dayEnd = parseDateInZone(nextDateStr, CLIENT_TIMEZONE);
 
   // 1. Google Calendar freebusy
   let allBusy: Array<{ start: Date; end: Date }> = [];
@@ -248,7 +268,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
       
         // Validate date is not in the past (in client timezone)
         const today = new Date();
-        const todayStr = today.toLocaleDateString("en-CA", { timeZone: CLIENT_TIMEZONE }); // YYYY-MM-DD
+        const todayStr = dateInZone(today, CLIENT_TIMEZONE);
         if (date < todayStr) {
           return { statusCode: 400, headers, body: JSON.stringify({ error: "Cannot book past dates", slots: [] }) };
         }
@@ -260,8 +280,9 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         const busySlots = await getBusySlots(calendar, calendarId, date);
       
         // Filter available slots
-        const availableSlots = allSlots.filter((slot) => 
-          isSlotAvailable(slot.start, slot.end, busySlots)
+        const now = Date.now();
+        const availableSlots = allSlots.filter((slot) =>
+          slot.start.getTime() > now && isSlotAvailable(slot.start, slot.end, busySlots)
         );
       
         return {

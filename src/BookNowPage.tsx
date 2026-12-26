@@ -290,8 +290,9 @@ function TimeSlotPicker({
       .then((data) => {
                     // Convert slot times to user's local timezone for display
                     const userTz = typeof window !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/Chicago";
-                    const selectedDate = new Date(date + "T00:00:00");
-                    const selectedDay = selectedDate.toLocaleDateString("en-CA", { timeZone: userTz }); // YYYY-MM-DD in user TZ
+                    // The date field represents the visitor's local date, while
+                    // the API's date parameter is a Chicago calendar date.
+                    const selectedDay = date;
 
                     const convertedSlots = (data.slots || [])
                       .map((s: TimeSlot) => {

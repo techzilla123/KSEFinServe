@@ -556,7 +556,9 @@ function SlotPicker({
       .then((r) => { if (!r.ok) throw new Error("Could not load availability"); return r.json() })
       .then((data) => {
         if (cancelled) return
-        const selectedDay = new Date(`${date}T00:00:00`).toLocaleDateString("en-CA", { timeZone: userTz })
+        // The date field is in the visitor's timezone; the API returns slots
+        // for the matching Chicago calendar date, converted below for display.
+        const selectedDay = date
         const converted = (data.slots || [])
           .map((raw: Slot) => {
             const start = new Date(raw.start)

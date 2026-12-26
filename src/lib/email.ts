@@ -1085,8 +1085,20 @@ export async function sendBookingConfirmation(params) {
   const formattedDateTimeCDT = formatDateTimeCDT(params.bookingDate, params.bookingTime);
   const [formattedDateCDT, formattedTimeCDT] = formattedDateTimeCDT.split(" at ");
 
-  // Build Google Calendar URL for user
-  const calendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(params.serviceType + ' Session')}&dates=${encodeURIComponent(params.bookingDate + ' ' + params.bookingTime)}/&details=${encodeURIComponent('Your KSEFinServe session with Kayode Samson Elepe, RR. Reference: ' + reference)}`;
+  // Google Calendar expects compact UTC timestamps. The booking time is stored
+  // as an ISO instant, so this keeps the invite correct in every calendar zone.
+  const bookingStart = new Date(params.bookingTime);
+  const hasBookingInstant = Number.isFinite(bookingStart.getTime());
+  const bookingEnd = new Date(bookingStart.getTime() + 60 * 60 * 1000);
+  const calendarTimestamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const calendarDates = hasBookingInstant
+    ? `${calendarTimestamp(bookingStart)}/${calendarTimestamp(bookingEnd)}`
+    : "";
+  const calendarDetails = [
+    `Your KSEFinServe session with Kayode Samson Elepe, RR. Reference: ${reference}`,
+    params.zoomJoinUrl ? `Zoom meeting: ${params.zoomJoinUrl}` : "",
+  ].filter(Boolean).join("\n\n");
+  const calendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(params.serviceType + ' Session')}&dates=${calendarDates}&details=${encodeURIComponent(calendarDetails)}`;
 
   const userHtml = bookingConfirmationUserTemplate({
     userName: params.userName,

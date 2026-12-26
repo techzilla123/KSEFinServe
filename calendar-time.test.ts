@@ -5,7 +5,7 @@ import {
   dateInTimezone,
   generateSlotsForDate,
   localDayRange,
-} from "./calendar-time.ts";
+} from "./netlify/functions/calendar-time.ts";
 
 const businessHours = {
   start: 8,

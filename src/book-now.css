@@ -520,15 +520,8 @@
 }
 .book-now-page .topic.selected {
   border: 2px solid #c9a963;
-  background: #081d2b;
-  color: #fffdfa;
+  background: #eee3cb;
   padding: 15px;
-}
-.book-now-page .topic.selected small {
-  color: #e6dfd1;
-}
-.book-now-page .topic.selected img {
-  filter: brightness(0) invert(1);
 }
 .book-now-page .topic img {
   width: 18px;

@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 const SCOPES = ["https://www.googleapis.com/auth/calendar"];
 const CLIENT_TIMEZONE = "America/Chicago"; // CDT = America/Chicago
 const BUSINESS_HOURS = {
-  start: 8,  // 8 AM
+  start: 9,  // 9 AM
   end: 21,   // 9 PM
   sunday: { start: 14, end: 18 }, // 2 PM - 6 PM
 };

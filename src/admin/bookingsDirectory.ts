@@ -356,8 +356,11 @@ export function useBookings(): BookingDirectory {
                     user_timezone: input.userTimezone ?? (typeof window !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC'),
                   })
         if (err) return { error: err.message }
-        await refresh()
+        void refresh()
 
+        // Run integrations after the booking is saved so the form can return
+        // immediately instead of waiting for Zoom, Calendar, and email APIs.
+        void (async () => {
         // Send confirmation emails (non-blocking)
                         let zoomJoinUrl: string | undefined
                         let zoomMeetingId: string | undefined
@@ -470,7 +473,7 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
                     userPhone: input.phone ?? 'Not provided',
                     bookingDate: input.availableDate ? new Date(input.availableDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'To be arranged',
                     bookingTime: input.availableTime || 'To be confirmed',
-                    serviceType: input.path || input.topic || 'Wealth Strategy Session',
+                    serviceType: input.topic || input.path || 'Wealth Strategy Session',
                     city: input.city,
                     province: input.province,
                     country: input.country,
@@ -492,7 +495,9 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
                   console.error('Booking confirmation emails failed to send:', err)
                 }
 
-                return { error: null, reference }
+        })().catch((err) => console.error('Booking follow-up tasks failed:', err))
+
+        return { error: null, reference }
       }, [refresh])
 
   const updateStatus = useCallback(async (id: string, status: Booking['status']) => {

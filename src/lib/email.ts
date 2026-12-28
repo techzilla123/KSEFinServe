@@ -407,16 +407,17 @@ function contactNotificationTemplate(params) {
 
 function bookingConfirmationUserTemplate(params) {
   // Build Google Calendar URL
-  const calendarUrl = params.calendarUrl || `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(params.serviceType + ' Session')}&dates=${encodeURIComponent(params.bookingDate + ' ' + params.bookingTime)}/&details=${encodeURIComponent('Your KSEFinServe session with Kayode Samson Elepe, RR. Reference: ' + params.reference)}`
+  const calendarTitle = `Discovery Call (${params.topic || params.path || "Wealth Planning"}) with ${params.userName} & KSEFinServe`;
+  const calendarUrl = params.calendarUrl || `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calendarTitle)}&dates=${encodeURIComponent(params.bookingDate + ' ' + params.bookingTime)}/&details=${encodeURIComponent('Your KSEFinServe appointment request. Reference: ' + params.reference)}`
 
   // Build Zoom meeting link for cards (blue clickable link)
   const zoomCard = params.zoomJoinUrl ? { label: "Meeting", value: `<a href="${params.zoomJoinUrl}" style="color: #2d8cff; text-decoration: underline;">${params.zoomJoinUrl}</a>` } : null;
 
   return buildEmail({
-    preheaderText: `Booking confirmed: ${params.serviceType} on ${params.bookingDate} at ${params.bookingTime}`,
+    preheaderText: `Session request received: ${params.serviceType} on ${params.bookingDate} at ${params.bookingTime}`,
     hero: {
-      title: "Booking Confirmed ✓",
-      subtitle: `Your ${params.serviceType} session has been scheduled successfully`,
+      title: "Session Request Received",
+      subtitle: `Your ${params.serviceType} appointment request is pending approval`,
       bgColor: "#081d2b",
       textColor: "#ffffff",
     },
@@ -424,7 +425,7 @@ function bookingConfirmationUserTemplate(params) {
       {
         title: "Booking Summary",
         content: `<p style="margin: 0 0 16px; font-size: 16px;">Hi <strong>${params.userName}</strong>,</p>
-          <p style="margin: 0 0 24px;">Thank you for booking a session with KSEFinServe. We've received your request and confirmed the following details:</p>`,
+          <p style="margin: 0 0 24px;">Thank you for requesting a session with KSEFinServe. Your appointment request is pending approval. Please look out for a confirmation email or direct communication from KSEFinServe.</p>`,
       },
     ],
     cards: [
@@ -440,7 +441,7 @@ function bookingConfirmationUserTemplate(params) {
       {
         title: "What Happens Next",
         content: `<ul style="margin: 0; padding-left: 20px; line-height: 2;">
-            <li>Kayode Samson Elepe, RR will reach out 24 hours before to confirm</li>
+            <li>Kayode S. Elepe will contact you when your appointment is approved</li>
             <li>Prepare any questions or documents you'd like to discuss</li>
             <li>If you need to reschedule, reply to this email at least 24 hours in advance</li>
           </ul>`,
@@ -1094,11 +1095,12 @@ export async function sendBookingConfirmation(params) {
   const calendarDates = hasBookingInstant
     ? `${calendarTimestamp(bookingStart)}/${calendarTimestamp(bookingEnd)}`
     : "";
+  const calendarTitle = `Discovery Call (${params.topic || params.path || "Wealth Planning"}) with ${params.userName} & KSEFinServe`;
   const calendarDetails = [
-    `Your KSEFinServe session with Kayode Samson Elepe, RR. Reference: ${reference}`,
+    `Your KSEFinServe appointment request. Reference: ${reference}`,
     params.zoomJoinUrl ? `Zoom meeting: ${params.zoomJoinUrl}` : "",
   ].filter(Boolean).join("\n\n");
-  const calendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(params.serviceType + ' Session')}&dates=${calendarDates}&details=${encodeURIComponent(calendarDetails)}`;
+  const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calendarTitle)}&dates=${calendarDates}&details=${encodeURIComponent(calendarDetails)}`;
 
   const userHtml = bookingConfirmationUserTemplate({
     userName: params.userName,
@@ -1140,7 +1142,7 @@ export async function sendBookingConfirmation(params) {
   });
 
   const [user, admin] = await Promise.all([
-    sendEmail({ to: params.userEmail, subject: "Booking Confirmed — KSEFinServe", html: userHtml, text: `Booking Confirmed - ${params.serviceType} on ${formattedDate} at ${formattedTime}. Reference: ${reference}` }),
+    sendEmail({ to: params.userEmail, subject: "Session Request Received - KSEFinServe", html: userHtml, text: `Session request received - ${params.serviceType} on ${formattedDate} at ${formattedTime}. Reference: ${reference}` }),
     sendEmail({ to: adminEmail, subject: `New Booking Received — KSEFinServe (${reference})`, html: adminHtml, text: `New booking from ${params.userName} (${params.userEmail}) - ${params.serviceType} on ${formattedDateCDT} at ${formattedTimeCDT}. Reference: ${reference}${params.zoomJoinUrl ? `\nZoom: ${params.zoomJoinUrl}` : ''}` }),
   ]);
   return { user, admin };

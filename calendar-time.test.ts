@@ -8,7 +8,7 @@ import {
 } from "./netlify/functions/calendar-time.ts";
 
 const businessHours = {
-  start: 8,
+  start: 9,
   end: 21,
   sunday: { start: 14, end: 18 },
 };
@@ -18,8 +18,8 @@ test("generates business slots using the correct weekday and seasonal Central of
   const winter = generateSlotsForDate("2026-12-28", "America/Chicago", 60, businessHours);
   const sunday = generateSlotsForDate("2026-12-27", "America/Chicago", 60, businessHours);
 
-  assert.equal(summer[0].start.toISOString(), "2026-06-15T13:00:00.000Z");
-  assert.equal(winter[0].start.toISOString(), "2026-12-28T14:00:00.000Z");
+  assert.equal(summer[0].start.toISOString(), "2026-06-15T14:00:00.000Z");
+  assert.equal(winter[0].start.toISOString(), "2026-12-28T15:00:00.000Z");
   assert.equal(sunday.length, 4);
   assert.equal(sunday[0].label, "2:00 PM");
 });

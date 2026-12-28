@@ -3,7 +3,7 @@ import { useBookings, type BookingInput } from "./admin/bookingsDirectory";
 
 const A = "/assets";
 
-const CLIENT_TIMEZONE = "America/Chicago"; // CDT timezone for booking
+const CLIENT_TIMEZONE = "America/Chicago"; // Central Time for booking
 
 // Format ISO date/time to human-readable in USER'S LOCAL TIMEZONE (e.g., "Nov 11, 2026 at 8:00 AM WAT")
 function formatDateTime(dateStr: string, timeStr: string): string {
@@ -80,6 +80,29 @@ function getTimezoneLabel(tz: string): string {
   return abbreviation;
 }
 
+function bookingCalendarTitle(topic: string, path: string, userName: string, priorities: string[] = []): string {
+  const selectedTopic = topic || (priorities.length ? priorities.join(", ") : path) || "Wealth Planning";
+  return `Discovery Call (${selectedTopic}) with ${userName} & KSEFinServe`;
+}
+
+function bookingCalendarUrl(title: string, startValue: string, reference?: string | null): string {
+  const start = new Date(startValue);
+  const dates = Number.isFinite(start.getTime())
+    ? `${start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}/${new Date(start.getTime() + 60 * 60 * 1000).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`
+    : "";
+  const details = ["KSEFinServe appointment request pending approval.", reference ? `Reference: ${reference}` : ""].filter(Boolean).join("\n");
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${dates}&details=${encodeURIComponent(details)}`;
+}
+
+function bookingContext(details: Details): string {
+  return [
+    details.context.trim(),
+    details.eligibleToWork ? `Eligible to work in USA or Canada: ${details.eligibleToWork}` : "",
+    details.route !== "Short form" && details.planningStage ? `Planning stage: ${details.planningStage}` : "",
+    details.route !== "Short form" && details.timeframe ? `Preferred timeframe: ${details.timeframe}` : "",
+  ].filter(Boolean).join("\n\n");
+}
+
 type Step = "book" | "about" | "interests" | "review" | "received";
 
 type Details = {
@@ -87,6 +110,7 @@ type Details = {
   lastName: string;
   email: string;
   phone: string;
+  eligibleToWork: string;
   city: string;
   province: string;
   country: string;
@@ -103,6 +127,8 @@ type Details = {
   topic: string;
   consentContact: boolean;
   consentUpdates: boolean;
+  planningStage: string;
+  timeframe: string;
 };
 
 const initialDetails: Details = {
@@ -110,6 +136,7 @@ const initialDetails: Details = {
   lastName: "",
   email: "",
   phone: "",
+  eligibleToWork: "",
   city: "",
   province: "",
   country: "United States",
@@ -126,6 +153,8 @@ const initialDetails: Details = {
   topic: "",
   consentContact: true,
   consentUpdates: false,
+  planningStage: "Building on an existing plan",
+  timeframe: "Within the next 3–6 months",
 };
 
 function Input({
@@ -170,6 +199,7 @@ function SelectField({
   children,
   required,
   hint,
+  className,
 }: {
   label: string;
   value: string;
@@ -177,9 +207,10 @@ function SelectField({
   children: ReactNode;
   required?: boolean;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <label className="field">
+    <label className={`field ${className ?? ""}`}>
       <span>
         {label}
         {required ? " *" : ""}
@@ -514,7 +545,7 @@ function TimeSlotPicker({
       </div>
       {error && <p className="slot-error">{error}</p>}
       <small>
-        Pick a slot that suits you. We'll confirm the exact time when we get in touch.
+        Pick a slot that suits you. We’ll send a confirmation email when your session is approved.
       </small>
     </div>
   );
@@ -625,6 +656,10 @@ function BookPage({
     name: string;
     email: string;
     phone: string;
+    eligibleToWork: string;
+    contact: string;
+    consentContact: boolean;
+    consentUpdates: boolean;
     topic: string;
     note: string;
     availableDate: string;
@@ -643,6 +678,10 @@ function BookPage({
     name: "",
     email: "",
     phone: "",
+    eligibleToWork: "",
+    contact: "Email",
+    consentContact: false,
+    consentUpdates: false,
     topic: "",
     note: "",
     availableDate: "",
@@ -721,8 +760,7 @@ function BookPage({
           <div className="step-heading">
             <h2>A simple hello is enough.</h2>
             <p>
-              Leave your details. We’ll contact you to arrange a session and discuss the
-              rest on the call.
+              Leave your details. We would like to know what is most important to you about this upcoming meeting.
             </p>
             <small>Fields marked * are required.</small>
           </div>
@@ -734,16 +772,36 @@ function BookPage({
               value={quick.phone}
               onChange={updateQuick("phone")}
               required
+              placeholder="+1 416 555 0142"
               hint="Include your country code."
             />
           </div>
-          <SelectField label="What would you like to talk about?" value={quick.topic} onChange={updateQuick("topic")} required>
+          <div className="two-col">
+            <SelectField label="Preferred contact method" value={quick.contact} onChange={updateQuick("contact")} required>
+              <option>Email</option>
+              <option>Phone</option>
+            </SelectField>
+            <SelectField label="Are you eligible to work in USA or Canada?" value={quick.eligibleToWork} onChange={updateQuick("eligibleToWork")} required>
+              <option value="" disabled>Select Yes or No</option>
+              <option>Yes</option>
+              <option>No</option>
+            </SelectField>
+          </div>
+          <SelectField label="What is most important to you?" value={quick.topic} onChange={updateQuick("topic")} required className="topic-select">
             <option value="" disabled>
               Choose a topic
             </option>
-            <option>Wealth planning</option>
-            <option>Advisor opportunities</option>
-            <option>Speaking & partnerships</option>
+            <option>Investment Strategies</option>
+            <option>Retirement Planning</option>
+            <option>Income Protection</option>
+            <option>Family Protection</option>
+            <option>Financial Foundation</option>
+            <option>Explore Business Opportunity</option>
+            <option>Speaking &amp; Partnership</option>
+            <option>Wealth Planning</option>
+            <option>Legacy Planning</option>
+            <option>Others</option>
+            <option>All of the Above</option>
           </SelectField>
           <TextArea label="Anything you'd like us to know?" value={quick.note} onChange={updateQuick("note")} />
                     <TimeSlotPicker
@@ -754,8 +812,12 @@ function BookPage({
                       required
                     />
           <label className="check-row">
-            <input type="checkbox" required />
+            <input type="checkbox" required checked={quick.consentContact} onChange={(event) => setQuick((current) => ({ ...current, consentContact: event.target.checked }))} />
             <span>I agree that KSEFinServe may contact me about this session request. *</span>
+          </label>
+          <label className="check-row">
+            <input type="checkbox" checked={quick.consentUpdates} onChange={(event) => setQuick((current) => ({ ...current, consentUpdates: event.target.checked }))} />
+            <span>I’d also like KSE insights and updates by email. Optional.</span>
           </label>
           {error && (
             <p className="submit-error">
@@ -765,10 +827,7 @@ function BookPage({
           <button className="primary wide" type="submit" disabled={submitting}>
             {submitting ? "Sending your request…" : "Request a session →"}
           </button>
-          <small className="footnote">
-            This is a request, not a confirmed appointment. We’ll agree on a time
-            together.
-          </small>
+          <small className="footnote">Your appointment request is pending approval. Please look out for a confirmation email or direct communication from KSEFinServe.</small>
         </form>
       </section>
     </main>
@@ -802,11 +861,6 @@ function AboutPage({
           <h1>Let’s start with you.</h1>
           <p>Tell us how to reach you and where you’re based. Fields marked * are required.</p>
         </div>
-        <SelectField label="Discussion path" value="Wealth planning" onChange={() => {}} required>
-          <option>Wealth planning</option>
-          <option>Advisor opportunities</option>
-          <option>Speaking & partnerships</option>
-        </SelectField>
         <div className="two-col">
           <Input label="First name" value={details.firstName} onChange={update("firstName")} required placeholder="Amara" />
           <Input label="Last name" value={details.lastName} onChange={update("lastName")} required placeholder="Okafor" />
@@ -815,6 +869,11 @@ function AboutPage({
           <Input label="Email address" value={details.email} onChange={update("email")} required placeholder="amara.okafor@example.com" />
           <Input label="Phone number" value={details.phone} onChange={update("phone")} required placeholder="+1 416 555 0142" hint="Include your country code." />
         </div>
+        <SelectField label="Are you eligible to work in USA or Canada?" value={details.eligibleToWork} onChange={update("eligibleToWork")} required>
+          <option value="" disabled>Select Yes or No</option>
+          <option>Yes</option>
+          <option>No</option>
+        </SelectField>
         <hr />
         <div className="section-heading">
           <h3>Where are you based?</h3>
@@ -827,7 +886,6 @@ function AboutPage({
                 <SelectField label="Country" value={details.country} onChange={update("country")} required>
                   <option>United States</option>
                   <option>Canada</option>
-                  <option>United Kingdom</option>
                 </SelectField>
         <div className="two-col">
           <SelectField label="Preferred contact method" value={details.contact} onChange={update("contact")} required>
@@ -884,9 +942,12 @@ function InterestsPage({
   const [priorities, setPriorities] = useState<string[]>(details.priorities ?? []);
   const [path, setPath] = useState(details.path || "Wealth planning");
   const toggle = (priority: string) => {
-    const next = priorities.includes(priority)
-      ? priorities.filter((item) => item !== priority)
-      : [...priorities, priority];
+    const allOption = "All of the Above";
+    const next = priority === allOption
+      ? (priorities.includes(allOption) ? [] : [allOption])
+      : priorities.includes(priority)
+        ? priorities.filter((item) => item !== priority)
+        : [...priorities.filter((item) => item !== allOption), priority];
     setPriorities(next);
     setDetails({ ...details, priorities: next });
   };
@@ -897,12 +958,17 @@ function InterestsPage({
     const update = (key: keyof Details) => (value: string) =>
         setDetails((prev: Details) => ({ ...prev, [key]: value }));
   const choices = [
-    "Retirement planning",
-    "Growing my wealth",
-    "Family protection",
-    "Financial foundations",
-    "Education & family",
-    "Legacy planning",
+    "Investment Strategies",
+    "Retirement Planning",
+    "Income Protection",
+    "Family Protection",
+    "Financial Foundation",
+    "Explore Business Opportunity",
+    "Speaking & Partnership",
+    "Wealth Planning",
+    "Legacy Planning",
+    "Others",
+    "All of the Above",
   ];
   return (
     <DetailedShell active={2}>
@@ -962,11 +1028,11 @@ function InterestsPage({
         </div>
         <TextArea label="What would a good outcome look like?" value={details.outcome} onChange={update("outcome")} required placeholder="I’d like a clearer retirement plan and a more intentional approach to growing my savings." />
         <div className="two-col">
-          <SelectField label="Where are you in your planning?" value="Building on an existing plan" onChange={() => {}} required>
+          <SelectField label="Where are you in your planning?" value={details.planningStage} onChange={update("planningStage")} required>
             <option>Building on an existing plan</option>
             <option>Starting from scratch</option>
           </SelectField>
-          <SelectField label="When would you like to take a next step?" value="Within the next 3–6 months" onChange={() => {}} required>
+          <SelectField label="When would you like to take a next step?" value={details.timeframe} onChange={update("timeframe")} required>
             <option>Within the next 3–6 months</option>
             <option>As soon as possible</option>
           </SelectField>
@@ -1042,6 +1108,7 @@ function ReviewPage({
               <ReviewDetail label="Name">{details.firstName} {details.lastName}</ReviewDetail>
               <ReviewDetail label="Email">{details.email}</ReviewDetail>
               <ReviewDetail label="Phone">{details.phone}</ReviewDetail>
+              <ReviewDetail label="Eligible to work in USA or Canada">{details.eligibleToWork}</ReviewDetail>
             </div>
             <div>
               <ReviewDetail label="Location">{details.city}, {details.province}, {details.country}</ReviewDetail>
@@ -1054,8 +1121,8 @@ function ReviewPage({
           <ReviewDetail label="Priorities">{details.priorities?.length ? details.priorities.join(" · ") : "None selected"}</ReviewDetail>
           <ReviewDetail label="A good outcome">{details.outcome}</ReviewDetail>
           <div className="review-grid">
-            <ReviewDetail label="Current stage">Building on an existing plan</ReviewDetail>
-            <ReviewDetail label="Timeframe">Within the next 3–6 months</ReviewDetail>
+            <ReviewDetail label="Current stage">{details.planningStage}</ReviewDetail>
+            <ReviewDetail label="Timeframe">{details.timeframe}</ReviewDetail>
           </div>
           <ReviewDetail label="Relevant context">{details.context}</ReviewDetail>
           <ReviewDetail label="Your question">{details.question}</ReviewDetail>
@@ -1090,7 +1157,7 @@ function ReviewPage({
           </p>
         )}
         <Actions back={back} submit={submitting ? "Sending your request…" : "Request a session →"} disabled={submitting} />
-        <small className="footnote">Submitting sends a request. KSE will contact you to arrange the session; no appointment is booked yet.</small>
+        <small className="footnote">Your appointment request is pending approval. Please look out for a confirmation email or direct communication from KSEFinServe.</small>
       </form>
     </DetailedShell>
   );
@@ -1119,6 +1186,8 @@ function ReviewSection({
 function ReceivedPage({ details, reference, restart }: { details: Details; reference?: string | null; restart: () => void }) {
   const contactDetail = details.contact === "Phone" ? details.phone : details.email;
   const when = formatDateTime(details.availableDate, details.availableTime);
+  const userName = `${details.firstName} ${details.lastName}`.trim();
+  const calendarTitle = bookingCalendarTitle(details.topic, details.path, userName, details.priorities);
   return (
     <main className="received-page">
       <div className="confirmation">
@@ -1131,17 +1200,17 @@ function ReceivedPage({ details, reference, restart }: { details: Details; refer
                       Thank you, {details.firstName || "there"}.
                       <span>A good beginning.</span>
                     </h1>
-          <p className="lead">KSEFinServe will contact you to arrange your session. We look forward to hearing more about what matters to you.</p>
+          <p className="lead">Please look out for a confirmation email or direct communication from KSEFinServe. We look forward to hearing more about what matters to you.</p>
           <div className="summary">
             <p className="eyebrow">YOUR ENQUIRY</p>
-            <h3>{details.topic || details.path || "Wealth planning"}</h3>
+            <h3>{details.topic || details.priorities.join(", ") || details.path || "Wealth Planning"}</h3>
             <p>{details.route || "Share the full picture"} · Preferred contact: {details.contact}<br />{contactDetail}</p>
             <hr />
-            <small>Record reference: {reference ?? "—"}<br />Preferred time: {when}<br />Your session has been confirmed, please check your email for appointment details and ensure to add to your calendar</small>
+            <small>Record reference: {reference ?? "—"}<br />Preferred time: {when}</small>
           </div>
           <div className="confirmation-actions">
             <button className="primary" type="button" onClick={restart}>Return to KSEFinServe</button>
-            <button className="secondary" type="button" onClick={() => window.open(`https://www.google.com/calendar/render?text=KSEFinServe+Session+&details=${encodeURIComponent(details.topic || details.path || 'Wealth planning')}&dates=${when}&sf=true`, '_blank')}>Add to calendar</button>
+            <button className="secondary" type="button" onClick={() => window.open(bookingCalendarUrl(calendarTitle, details.availableTime, reference), "_blank", "noopener,noreferrer")}>Add to calendar</button>
           </div>
         </section>
         <figure>
@@ -1152,8 +1221,7 @@ function ReceivedPage({ details, reference, restart }: { details: Details; refer
       <section className="while-wait">
         <div>
           <p className="eyebrow">WHAT HAPPENS NEXT</p>
-          <h2>We’ll reach out.<br />Then we’ll arrange the session.</h2>
-          <p>Your preferred contact method helps guide our follow-up. The session details will be agreed with you directly.</p>
+          <h2>We’ll reach out.<br />Check your inbox for the confirmed appointment.</h2>
         </div>
         <div>
           <p className="eyebrow">IN THE MEANTIME</p>
@@ -1194,10 +1262,10 @@ export default function BookNowPage() {
         source: data.source,
         route: data.route,
         path: data.path,
-        topic: data.topic,
+        topic: data.topic || data.priorities.join(", "),
         priorities: data.priorities,
         outcome: data.outcome,
-        context: data.context,
+        context: bookingContext(data),
         question: data.question,
         availableDate: data.availableDate,
         availableTime: data.availableTime,
@@ -1237,6 +1305,8 @@ export default function BookNowPage() {
             lastName: rest.join(" "),
             email: data.email,
             phone: data.phone,
+            eligibleToWork: data.eligibleToWork,
+            contact: data.contact,
             topic: data.topic,
             route: data.route ?? "Short form",
             path: data.path ?? (data.topic || "Wealth planning"),
@@ -1249,8 +1319,8 @@ export default function BookNowPage() {
             city: data.city ?? "",
             province: data.province ?? "",
             country: data.country ?? "",
-            consentContact: true,
-            consentUpdates: false,
+            consentContact: data.consentContact,
+            consentUpdates: data.consentUpdates,
           };
           setDetails(next);
           void send(next);

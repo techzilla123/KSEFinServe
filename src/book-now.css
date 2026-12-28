@@ -295,6 +295,13 @@
   border-color: #886526;
   box-shadow: 0 0 0 2px rgb(201 169 99 / 20%);
 }
+.book-now-page .topic-select select {
+  color: #081d2b;
+}
+.book-now-page .topic-select select:valid {
+  font-family: "Mona Sans:SemiBold", sans-serif;
+  font-weight: 700;
+}
 .book-now-page .field textarea {
   min-height: 102px;
   resize: vertical;
@@ -513,8 +520,15 @@
 }
 .book-now-page .topic.selected {
   border: 2px solid #c9a963;
-  background: #eee3cb;
+  background: #081d2b;
+  color: #fffdfa;
   padding: 15px;
+}
+.book-now-page .topic.selected small {
+  color: #e6dfd1;
+}
+.book-now-page .topic.selected img {
+  filter: brightness(0) invert(1);
 }
 .book-now-page .topic img {
   width: 18px;

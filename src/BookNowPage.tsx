@@ -277,12 +277,14 @@ function TimeSlotPicker({
   onDate,
   onTime,
   required,
+  approvalCopy = false,
 }: {
   date: string;
   time: string;
   onDate: (value: string) => void;
   onTime: (value: string) => void;
   required?: boolean;
+  approvalCopy?: boolean;
 }) {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [loading, setLoading] = useState(false);
@@ -545,7 +547,9 @@ function TimeSlotPicker({
       </div>
       {error && <p className="slot-error">{error}</p>}
       <small>
-        Pick a slot that suits you. We’ll send a confirmation email when your session is approved.
+        {approvalCopy
+          ? "Pick a slot that suits you. We’ll send a confirmation email when your session is approved."
+          : "Pick a slot that suits you. We'll confirm the exact time when we get in touch."}
       </small>
     </div>
   );
@@ -810,6 +814,7 @@ function BookPage({
                       onDate={updateQuick("availableDate")}
                       onTime={updateQuick("availableTime")}
                       required
+            approvalCopy
                     />
           <label className="check-row">
             <input type="checkbox" required checked={quick.consentContact} onChange={(event) => setQuick((current) => ({ ...current, consentContact: event.target.checked }))} />

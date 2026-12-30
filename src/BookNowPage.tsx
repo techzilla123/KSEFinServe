@@ -1229,6 +1229,7 @@ function ReceivedPage({ details, reference, restart }: { details: Details; refer
         <div>
           <p className="eyebrow">WHAT HAPPENS NEXT</p>
           <h2>We’ll reach out.<br />Check your inbox for the confirmed appointment.</h2>
+          <p>Your preferred contact method helps guide our follow-up.</p>
         </div>
         <div>
           <p className="eyebrow">IN THE MEANTIME</p>

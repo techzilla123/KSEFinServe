@@ -188,7 +188,7 @@ export default function ContactPage() {
             <div className="email-details">
               <h2>Drop us a line.</h2>
               <p>
-                {"For questions, collaborations, or a\\nconversation about what comes next."}
+                <>For questions, collaborations, or a<br className="desktop-break" /> conversation about what comes next.</>
               </p>
             </div>
             <div className="email-address">

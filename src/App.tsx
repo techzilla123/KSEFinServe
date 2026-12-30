@@ -11,12 +11,13 @@ import {
 import "./contact.css"
 import ContactPage from "./ContactPage"
 import SiteLayout from "./SiteLayout"
+import { useInsights } from "./admin/insightsDirectory"
 
 const assetPathPrefix = "/assets"
 const artwork = {
   logo: `${assetPathPrefix}/logo-ksefin.webp`,
   footerLogo: `${assetPathPrefix}/14b9a.webp`,
-  portrait: `${assetPathPrefix}/eab0f.webp`,
+  portrait: `${assetPathPrefix}/front photo.png`,
   story: `${assetPathPrefix}/profile pix-5.jpg`,
   kayodePoster: `${assetPathPrefix}/kayode-story-poster.jpg`,
   kayodeVideo: `${assetPathPrefix}/kayode-story.m4v`,
@@ -36,7 +37,6 @@ const artwork = {
   testimonialBg: `${assetPathPrefix}/testimonial-bg.webp`,
   anna: `${assetPathPrefix}/994e3.webp`,
   roopam: `${assetPathPrefix}/de2e6.webp`,
-  jared: `${assetPathPrefix}/34b30.webp`,
   advisors: `${assetPathPrefix}/ee9ac.webp`,
   building: `${assetPathPrefix}/3ec07.webp`,
   wealthCard: `${assetPathPrefix}/wealthCard.webp`,
@@ -315,9 +315,9 @@ function Eyebrow({
 }
 
 const aboutCopy = [
-  "My career began in engineering and data: working with organisations including Shell, ExxonMobil, Imperial Oil, and the Canada Mortgage and Housing Corporation.",
-  "Today, I apply that same analytical thinking and long-term perspective to helping professionals build wealth and mentoring future financial advisors.",
-  "Over the past decade, I've helped develop more than 1,000 advisors and build a multi-million-dollar organisation across North America.",
+  "As a Financial Coach and Registered Representative, I use strategic thinking and practical financial education to help people make informed decisions and pursue long-term goals with clarity.",
+  "My foundation is in engineering and information technology, with experience at IBM, Amazon, Meta, and Dell Technologies. That work shaped my disciplined approach to decisions.",
+  "At KSEFinServe, I simplify financial complexities and introduce strategies for wealth accumulation, income protection, retirement, investing, college planning, and generational wealth.",
 ]
 const testimonials = [
   {
@@ -328,9 +328,9 @@ const testimonials = [
       "Kayode helped us turn years of scattered accounts, insurance policies, and good intentions into one clear financial strategy. He took the time to understand our family, explain every recommendation in plain language, and show us how each decision supported the life we wanted to build. We left every conversation feeling informed rather than overwhelmed, with practical next steps and renewed confidence about our long-term wealth.",
   },
   {
-    name: "Jared Bell",
+    name: "Ayomide Oladele",
     role: "Independent financial advisor",
-    image: artwork.jared,
+    image: `${assetPathPrefix}/Ayomide Oladele.png`,
     quote:
       "Kayode’s mentorship changed the way I approach both financial planning and building an advisory practice. He combines the discipline of an engineer with the perspective of a leader who has developed advisors across North America. His guidance was always specific, honest, and focused on sustainable growth. I gained stronger systems, greater confidence in client conversations, and a clearer understanding of how to create meaningful impact while building a successful business.",
   },
@@ -340,73 +340,6 @@ const testimonials = [
     image: artwork.roopam,
     quote:
       "What stood out immediately was Kayode’s ability to connect the details of our business, personal goals, and family responsibilities. He did not offer a generic plan; he built a thoughtful roadmap around the decisions we actually face. His calm, analytical approach made complex topics easier to understand, and his follow-through kept us accountable. We now feel better prepared to protect what we have built and grow it with purpose.",
-  },
-]
-const insights = [
-  {
-    title: "WHERE ARE ALL YOUR ASSETS?",
-    text: "A closer look at hidden wealth and the gaps in your current portfolio.",
-    image: `${assetPathPrefix}/b8130.webp`,
-  },
-  {
-    title: "THE CRAFT OF WEALTH",
-    text: "How artisanal investing can help you build a more resilient financial future.",
-    image: `${assetPathPrefix}/c9004.webp`,
-  },
-  {
-    title: "THE RHYTHM OF RETURNS",
-    text: "Timing the market is hard, but timing your financial goals doesn't have to be.",
-    image: `${assetPathPrefix}/330b4.webp`,
-  },
-  {
-    title: "THE RECIPE FOR GROWTH",
-    text: "Mixing the right ingredients to turn your savings into long-term wealth.",
-    image: `${assetPathPrefix}/20453.webp`,
-  },
-  {
-    title: "THE WORKER'S EDGE",
-    text: "Turning everyday income into a retirement plan that actually works.",
-    image: `${assetPathPrefix}/5a155.webp`,
-  },
-  {
-    title: "THE TASTE OF SECURITY",
-    text: "Finding peace of mind in a financial plan that's built to last.",
-    image: `${assetPathPrefix}/45e36.webp`,
-  },
-  {
-    title: "THE ART OF DIVERSITY",
-    text: "Why spreading your assets across different classes can protect your future.",
-    image: `${assetPathPrefix}/72c82.webp`,
-  },
-  {
-    title: "THE MENU FOR TOMORROW",
-    text: "Planning for the next decade with a financial strategy that adapts.",
-    image: `${assetPathPrefix}/282e8.webp`,
-  },
-  {
-    title: "THE KITCHEN TABLE PLAN",
-    text: "Turning everyday conversations into a clear path to financial freedom.",
-    image: `${assetPathPrefix}/80031.webp`,
-  },
-  {
-    title: "THE SERVICE STANDARD",
-    text: "What exceptional service looks like when your money is on the line.",
-    image: `${assetPathPrefix}/6241f.webp`,
-  },
-  {
-    title: "THE COMMUNITY EFFECT",
-    text: "How local relationships can strengthen your long-term financial outlook.",
-    image: `${assetPathPrefix}/91b97.webp`,
-  },
-  {
-    title: "THE FUTURE OF FINANCE",
-    text: "What the next generation of wealth-building looks like in practice.",
-    image: `${assetPathPrefix}/74a96.webp`,
-  },
-  {
-    title: "THE HARMONY OF RISK",
-    text: "Balancing protection and growth so your plan stays in tune.",
-    image: `${assetPathPrefix}/e875f.webp`,
   },
 ]
 const posters = [
@@ -574,6 +507,27 @@ const money = (amount: number) =>
   }).format(amount)
 
 export default function App() {
+  const { insights: savedInsights, loading: insightsLoading } = useInsights()
+  const insights = useMemo(() => savedInsights
+    .filter((insight) => insight.status === "Published")
+    .sort((a, b) => {
+      const dateA = Date.parse(a.publishedAt || a.createdAt)
+      const dateB = Date.parse(b.publishedAt || b.createdAt)
+      return (Number.isFinite(dateB) ? dateB : 0) - (Number.isFinite(dateA) ? dateA : 0)
+    })
+    .slice(0, 13)
+    .map((insight) => {
+      const summarySource = insight.description || insight.content
+      const summary = summarySource.length > 150 ? `${summarySource.slice(0, 147).trimEnd()}…` : summarySource
+      return {
+        id: insight.id,
+        title: insight.title,
+        summary,
+        content: insight.content || insight.description,
+        image: insight.imageUrl,
+        imageAlt: insight.imageAlt || insight.title,
+      }
+    }), [savedInsights])
   const [panel, setPanel] = useState<Panel | null>(null)
   const [storyVideoPlaying, setStoryVideoPlaying] = useState(false)
   const [storyVideoActive, setStoryVideoActive] = useState(false)
@@ -748,7 +702,7 @@ export default function App() {
     panel?.kind === "story"
       ? "Meet Kayode Samson Elepe, RR"
       : panel?.kind === "insight"
-        ? insights[panel.index].title
+        ? insights[panel.index]?.title || "Insight"
         : panel?.kind === "calculator"
           ? panel.calculator
           : ""
@@ -1539,18 +1493,22 @@ export default function App() {
             ))}
           </div>
           <div className="insight-collage grid" data-expanded={showInsights}>
-            {insights.map((item, i) => (
+            {insights.length === 0 ? (
+              <p className="insights-empty" role="status">
+                {insightsLoading ? "Loading the latest insights…" : "New insights are coming soon."}
+              </p>
+            ) : insights.map((item, i) => (
               <Button
                 variant="text"
                 className={`insight-card insight-card-${i}`}
-                key={item.title}
+                  key={item.id}
                 onClick={() => setPanel({ kind: "insight", index: i })}
                 aria-label={`Read ${item.title.toLowerCase()}`}
               >
-                <img src={item.image} alt="" loading="lazy" />
+                <img src={item.image} alt={item.imageAlt} loading="lazy" />
                 <div className="insight-card-overlay">
                   <Heading level={3}>{item.title}</Heading>
-                  <p>{item.text}</p>
+                  <p>{item.summary}</p>
                   <span>
                     Read Article <span aria-hidden="true">→</span>
                   </span>
@@ -1609,16 +1567,16 @@ export default function App() {
                   <Button
                     variant="text"
                     className="insights-modal-card"
-                    key={item.title}
+                    key={item.id}
                     onClick={() => {
                       setInsightsModal(false)
                       setPanel({ kind: "insight", index: i })
                     }}
                   >
-                    <img src={item.image} alt="" loading="lazy" />
+                    <img src={item.image} alt={item.imageAlt} loading="lazy" />
                     <div className="insights-modal-card-body">
                       <Heading level={3}>{item.title}</Heading>
-                      <p>{item.text}</p>
+                      <p>{item.summary}</p>
                       <span>
                         Read Article <span aria-hidden="true">→</span>
                       </span>
@@ -1777,9 +1735,9 @@ export default function App() {
                 <img
                   className="insight-dialog-photo"
                   src={insights[panel.index].image}
-                  alt={insights[panel.index].title}
+                  alt={insights[panel.index].imageAlt}
                 />
-                <p>{insights[panel.index].text}</p>
+                <p>{insights[panel.index].content}</p>
                 <small>
                   Insight overview. Discuss how this topic relates to your
                   personal goals in a strategy session.

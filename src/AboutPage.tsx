@@ -164,7 +164,7 @@ function App() {
               mind. A <em>people-first</em> mission.
             </h1>
             <p className="hero-description">
-              From engineering and data science to wealth guidance and advisor leadership — Kayode Samson
+              From engineering and technology to wealth guidance and advisor leadership — Kayode Samson
               Elepe, RR, brings rigour, clarity and long-term thinking to every conversation.
             </p>
             <div className="button-row">
@@ -196,15 +196,11 @@ function App() {
           <div className="portrait-stack">
             <div className="portrait-arch">
               <img className="portrait-halo" src={asset("a5202.svg")} alt="" />
-              <img className="portrait" src={asset("951b0.png")} alt="Kayode Samson Elepe" />
+              <img className="portrait" src={asset("About Photo.png")} alt="Kayode Samson Elepe" />
             </div>
             <div className="identity-card">
               <strong>Kayode Samson Elepe, RR</strong>
               <span>KSEFinServe · Financial Coach, Registered Rep</span>
-            </div>
-            <div className="float-card">
-              <strong><CountUp value="7-fig" /></strong>
-              <span>Personal annual production</span>
             </div>
           </div>
         </div>
@@ -290,28 +286,33 @@ KSEFinServe · </p>
           <h2>A Career Defined by Transition</h2>
           <div className="story-body">
             <p>
-              My career began in engineering and data, working with organisations including Shell,
-              ExxonMobil, Imperial Oil, and the Canada Mortgage and Housing Corporation. That background
-              remains part of how I approach financial guidance: examine the information, understand the
-              relationships, and look beyond the immediate decision.
+              As a Financial Coach and Registered Representative, I combine analytical expertise, strategic
+              thinking, and practical financial education to help individuals, families, professionals, and
+              business owners make informed financial decisions and pursue their long-term financial goals
+              with greater clarity and confidence.
             </p>
             <p>
-              Today, I apply that same analytical thinking and long-term perspective to helping professionals
-              build wealth and mentoring future financial advisors. Financial choices are personal. They sit
-              alongside family priorities, career ambitions, and the opportunities people want to create for
-              the next generation. Clear thinking matters most when it helps people act with greater
-              understanding.
+              My professional foundation is rooted in engineering and information technology, with experience
+              spanning globally recognized organizations, including IBM, Amazon, Meta, and Dell Technologies.
+              These experiences shaped my disciplined approach to problem-solving, risk assessment, and
+              long-term decision-making; principles I now apply to financial services.
             </p>
             <div className={`story-more ${storyExpanded ? 'is-expanded' : ''}`}>
               <p>
-                Over the past decade, I have helped develop more than 1,000 advisors and build a
-                multi-million-dollar organisation across North America. My work brings together two connected
-                commitments: helping people make better financial decisions, and helping future advisors grow
-                into purposeful leaders.
+                Through KSE Financial Services (KSEFinServe), I am committed to simplifying financial
+                complexities, identifying potential gaps, and introducing people to strategies they may never
+                have known existed. My work encompasses wealth accumulation, income protection, retirement and
+                investment strategies, college planning, and generational wealth.
               </p>
               <p>
-                KSEFinServe brings those commitments together. It is a place to explore both the financial
-                future you want to build and the contribution you want to make through your work.
+                My professional mission brings together two connected commitments: <strong>helping people make
+                informed financial decisions and developing future financial advisors into knowledgeable,
+                confident, and purposeful leaders.</strong>
+              </p>
+              <p>
+                I believe financial success extends beyond accumulating wealth. It is about creating
+                opportunities, protecting what matters, empowering families, and building a meaningful legacy
+                for generations to come.
               </p>
             </div>
             <button type="button" className="story-toggle" onClick={() => setStoryExpanded(!storyExpanded)}>
@@ -322,8 +323,9 @@ KSEFinServe · </p>
         <aside className="story-aside">
   <div className="philosophy-card">
     <h2>Philosophy</h2>
-    <p>“Our goal is helping people make better decisions for their families and futures.”</p>
-    <p>“Wealth means freedom: to protect family, support causes, and build legacies.”</p>
+    <p>“True wealth is the freedom to make meaningful choices, protect loved ones, support what matters, and create a lasting legacy.”</p>
+    <p>“My purpose is to empower people to make better financial decisions for their families and futures.”</p>
+    <p><strong>Build with intention. Protect with purpose. Preserve with vision.</strong></p>
   </div>
 
   <div className="video-card">
@@ -372,7 +374,7 @@ KSEFinServe · </p>
                 <div className="stack-sheet stack-sheet-two purpose-card">
                   <div className="purpose-inner">
                     <span className="purpose-label">PURPOSE</span>
-                    <p className="purpose-quote">&ldquo;Wealth means freedom: to protect family, support causes, and build legacies.&rdquo;</p>
+                    <p className="purpose-quote">&ldquo;True wealth is the freedom to make meaningful choices, protect loved ones, support what matters, and create a lasting legacy.&rdquo;</p>
                     <div className="purpose-stats">
                       <div className="purpose-stat"><strong><CountUp value="1,000+" /></strong><span>Advisors developed</span></div>
                       <div className="purpose-stat"><strong><CountUp value="15 Yrs" /></strong><span>Industry experience</span></div>

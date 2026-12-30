@@ -329,11 +329,13 @@ a {
 
 .portrait {
   position: absolute;
-  top: 56px;
-  left: -129px;
-  width: 738px;
-  height: 923px;
+  top: 20px;
+  left: 32px;
+  width: 416px;
+  height: 520px;
   max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
 }
 
 .identity-card {

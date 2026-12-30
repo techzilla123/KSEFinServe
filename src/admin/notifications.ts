@@ -127,11 +127,11 @@ export function useNotifications(): Notifications {
       // If the table has not been created yet this rejects; the notifications
       // still load, just without any dismissals applied.
       let dismissedRows: { notification_id: string }[] = []
-      try {
-        const { data: rows } = await supabase.from(DISMISSED_TABLE).select('notification_id')
+      const { data: rows, error: dismissalReadError } = await supabase.from(DISMISSED_TABLE).select('notification_id')
+      if (dismissalReadError) {
+        setError(`Saved notification dismissals could not be loaded. Apply supabase/migrations/004_notification_dismissals_reliable.sql in the Supabase SQL Editor. (${dismissalReadError.message})`)
+      } else {
         dismissedRows = (rows ?? []) as { notification_id: string }[]
-      } catch {
-        dismissedRows = []
       }
 
       const collected: Notification[] = []
@@ -164,8 +164,10 @@ export function useNotifications(): Notifications {
   const remove = useCallback(async (item: Notification) => {
     // Drop it from the list immediately so the click feels instant.
     setItems((current) => current.filter((n) => n.id !== item.id))
+    const restore = () => setItems((current) => current.some((n) => n.id === item.id) ? current : [...current, item].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')))
 
     if (!isConfigured || !supabase) {
+      restore()
       return { error: 'Supabase is not configured on this deployment.' }
     }
 
@@ -174,7 +176,7 @@ export function useNotifications(): Notifications {
     } = await supabase.auth.getSession()
     const adminId = session?.user?.id
     if (!adminId) {
-      // Not signed in, so there is nothing to attach the dismissal to.
+      restore()
       return { error: 'You are signed out. Please sign in again.' }
     }
 
@@ -194,12 +196,12 @@ export function useNotifications(): Notifications {
         return {
           error:
             'Notification dismissals are not set up yet. Run the SQL in ' +
-            'supabase/migrations/001_notification_dismissals.sql in the Supabase ' +
+            'supabase/migrations/004_notification_dismissals_reliable.sql in the Supabase ' +
             'SQL editor, then reload.',
         }
       }
       // A real failure — put it back so the list matches the database.
-      setItems((current) => (current.some((n) => n.id === item.id) ? current : [item, ...current]))
+      restore()
       return { error: insertError.message }
     }
     return { error: null }

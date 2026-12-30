@@ -154,17 +154,22 @@ function Shell({
 }
 
 /** The bell's notification list, shared by every admin page. */
-function NotificationListModal({ items, onRemove, onClose }: { items: Notification[]; onRemove?: (item: Notification) => void; onClose: () => void }) {
+function NotificationListModal({ items, onRemove, onClose }: { items: Notification[]; onRemove?: (item: Notification) => Promise<{ error: string | null }>; onClose: () => void }) {
   const [removing, setRemoving] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
 
-  const handleRemove = (item: Notification) => {
+  const handleRemove = async (item: Notification) => {
     if (!onRemove) return
     setRemoving(item.id)
     setFailed(null)
-    // The dismissal is local to this admin's list, so there is nothing to fail.
-    onRemove(item)
-    setRemoving(null)
+    try {
+      const result = await onRemove(item)
+      if (result.error) setFailed(result.error)
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : "The notification could not be dismissed.")
+    } finally {
+      setRemoving(null)
+    }
   }
 
   return (
@@ -197,7 +202,7 @@ function NotificationListModal({ items, onRemove, onClose }: { items: Notificati
                   className="notification-delete"
                   aria-label={`Delete notification: ${n.title}`}
                   disabled={removing === n.id}
-                  onClick={() => handleRemove(n)}
+                  onClick={() => void handleRemove(n)}
                 >
                   {removing === n.id ? '…' : (
                     <svg className="size-[15px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">

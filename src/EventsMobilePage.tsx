@@ -5,6 +5,7 @@ import {
   useEvents,
   type KseEvent,
 } from "./admin/eventsDirectory";
+import PastEventsGallery from "./PastEventsGallery";
 const assetPathPrefix = "/assets";
 const FALLBACK_HERO = [
   `${assetPathPrefix}/8e421.png`,
@@ -28,7 +29,7 @@ const imgCommunityConversation = `${assetPathPrefix}/ce1b2.png`;
 const imgStoryPhotograph7 = `${assetPathPrefix}/cedac.png`;
 const imgReflectiveMoment = `${assetPathPrefix}/d1795.png`;
 const imgStoryPhotograph8 = `${assetPathPrefix}/dc38b.png`;
-const imgKayodeSamsonElepePortrait = `${assetPathPrefix}/eab0f.png`;
+const imgKayodeSamsonElepePortrait = `${assetPathPrefix}/image%20(2).png`;
 const imgConnectionLandmark = `${assetPathPrefix}/b5153.png`;
 const imgComponent2 = `${assetPathPrefix}/00e25.svg`;
 const imgPreviousEvent = `${assetPathPrefix}/a9864.svg`;
@@ -604,6 +605,7 @@ export default function KseEventsMobile({ onShowInsights }: EventsPageProps) {
           </button>
         </div>
       </div>
+      <PastEventsGallery />
       <div className="bg-[#fffdfa] content-stretch flex flex-col gap-[28px] items-start overflow-clip px-[24px] py-[56px] relative shrink-0 w-full" data-node-id="1:872" data-name="Community photo story">
         <p className="[word-break:break-word] font-['Mona_Sans:Medium'] font-medium leading-[1.5] relative shrink-0 text-[#081d2b] text-[11px] w-full" data-node-id="1:873" style={{ fontVariationSettings: '"wdth" 100' }}>
           THE HUMAN SIDE OF GROWTH

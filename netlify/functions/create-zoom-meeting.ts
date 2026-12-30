@@ -4,8 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 const ZOOM_API_BASE = "https://api.zoom.us/v2";
 const ZOOM_CLIENT_ID = process.env.ZOOM_CLIENT_ID!;
 const ZOOM_CLIENT_SECRET = process.env.ZOOM_CLIENT_SECRET!;
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL!;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL!;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
@@ -209,7 +209,7 @@ export default async (req: Request, context: Context) => {
   const startTime = utcDateTime.toISOString();
 
   const meetingTopic = `KSEFinServe Session - ${userName} (${reference})`;
-  const agenda = `Session Path: ${path || 'Wealth planning'}\nTopic: ${topic || 'General'}\nClient: ${userName} (${userEmail})\nReference: ${reference}`;
+  const agenda = `${path ? `Discussion Path: ${path}\n` : ""}What is most important to you: ${topic || 'General'}\nClient: ${userName} (${userEmail})\nReference: ${reference}`;
 
   const meeting = await createZoomMeeting(accessToken, {
     topic: meetingTopic,
@@ -224,6 +224,16 @@ export default async (req: Request, context: Context) => {
       JSON.stringify({ error: "Failed to create Zoom meeting. Token may be invalid." }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
+  }
+
+  if (supabase) {
+    const { error: persistError } = await supabase.from("bookings").update({
+      zoom_join_url: meeting.join_url,
+      zoom_meeting_id: meeting.meeting_id,
+      zoom_start_url: meeting.start_url,
+      updated_at: new Date().toISOString(),
+    }).eq("reference", reference);
+    if (persistError) console.error("Could not save Zoom meeting details to booking:", persistError.message);
   }
 
   return new Response(

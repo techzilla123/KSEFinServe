@@ -79,6 +79,73 @@ export interface EventInput {
   sortOrder?: number
 }
 
+export interface PastEventPhoto {
+  id: string
+  name: string
+  caption: string
+  mediaUrl: string
+  mimeType: string
+  createdAt: string
+}
+
+async function galleryRequest(method: "GET" | "POST" | "DELETE", payload?: Record<string, unknown>) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" }
+  if (method !== "GET") {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) throw new Error("Sign in to the admin console to manage the past-events gallery.")
+    headers.Authorization = `Bearer ${session.access_token}`
+  }
+  const response = await fetch("/.netlify/functions/event-gallery", { method, headers, ...(payload ? { body: JSON.stringify(payload) } : {}) })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || "The Google Drive gallery could not be reached.")
+  return result
+}
+
+export async function listPastEventPhotos(): Promise<PastEventPhoto[]> {
+  const result = await galleryRequest("GET")
+  return result.photos ?? []
+}
+
+export async function uploadPastEventPhoto(file: File, caption: string): Promise<PastEventPhoto> {
+  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) throw new Error("Choose an image or video file.")
+  const sizeLimit = file.type.startsWith("video/") ? 40 * 1024 * 1024 : 4 * 1024 * 1024
+  if (file.size > sizeLimit) throw new Error(`Choose a ${file.type.startsWith("video/") ? "video" : "image"} smaller than ${file.type.startsWith("video/") ? "40" : "4"} MB.`)
+  const started = await galleryRequest("POST", { action: "start", name: file.name, mimeType: file.type, caption, size: file.size })
+  const uploadUrl = String(started.uploadUrl || "")
+  if (!uploadUrl) throw new Error("Google Drive did not start the upload.")
+  const chunkSize = 3 * 1024 * 1024
+  let photo: PastEventPhoto | undefined
+  for (let offset = 0; offset < file.size; offset += chunkSize) {
+    const bytes = new Uint8Array(await file.slice(offset, Math.min(offset + chunkSize, file.size)).arrayBuffer())
+    let binary = ""
+    const encodeStep = 0x8000
+    for (let index = 0; index < bytes.length; index += encodeStep) binary += String.fromCharCode(...bytes.subarray(index, index + encodeStep))
+    const result = await galleryRequest("POST", { action: "chunk", uploadUrl, offset, total: file.size, contentBase64: btoa(binary) })
+    if (result.photo) photo = result.photo
+  }
+  if (!photo) throw new Error("The video upload did not finish. Please try again.")
+  return photo
+}
+
+export async function deletePastEventPhoto(id: string): Promise<void> {
+  await galleryRequest("DELETE", { id })
+}
+
+export function usePastEventGallery() {
+  const [photos, setPhotos] = useState<PastEventPhoto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try { setPhotos(await listPastEventPhotos()) }
+    catch (err) { setError(err instanceof Error ? err.message : "Could not load the gallery.") }
+    finally { setLoading(false) }
+  }, [])
+  useEffect(() => { void refresh() }, [refresh])
+  return { photos, loading, error, refresh }
+}
+
 /** Cloudinary cloud — the browser uploads straight to this. */
 export const CLOUDINARY_CLOUD_NAME = 'dr1udeaev'
 /**

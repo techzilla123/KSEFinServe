@@ -11,7 +11,7 @@ import {
 } from "./admin/adminDirectory"
 import { supabase } from "./admin/supabaseClient"
 import { useBookings, sessionDuration, usTimeLabel, userLocalTimeLabel, type Booking } from "./admin/bookingsDirectory"
-import { useEvents, eventWhen, uploadToCloudinary, type KseEvent } from "./admin/eventsDirectory"
+import { useEvents, eventWhen, uploadToCloudinary, usePastEventGallery, uploadPastEventPhoto, deletePastEventPhoto, type KseEvent } from "./admin/eventsDirectory"
 import { useNotifications, type Notification } from "./admin/notifications"
 
 const A = "/assets"
@@ -490,6 +490,7 @@ export function Events({ go }: { go: Go }) {
   const directory = useEvents()
   const [filter, setFilter] = useState("All events")
   const [query, setQuery] = useState("")
+  const [galleryOpen, setGalleryOpen] = useState(false)
 
   const all = directory.events
   const published = all.filter((e) => e.status === "Published")
@@ -526,11 +527,7 @@ export function Events({ go }: { go: Go }) {
         overline="CLARITY IN GOOD COMPANY"
         title="Events"
         intro="Shape meaningful gatherings, from the first idea to the final detail."
-        action={
-          <button className="gold-button" onClick={() => go("event-new")}>
-            + Add event
-          </button>
-        }
+        action={<div className="flex flex-wrap gap-2"><button className="white-button" onClick={() => setGalleryOpen((open) => !open)}>Past events gallery</button><button className="gold-button" onClick={() => go("event-new")}>+ Add event</button></div>}
       />
       <section className="event-hero">
         <img
@@ -556,6 +553,7 @@ export function Events({ go }: { go: Go }) {
         These records are stored in Supabase and shown on the public events page.
         Only events marked Published are visible to visitors.
       </Notice>
+      {galleryOpen && <PastEventGalleryManager onClose={() => setGalleryOpen(false)} />}
       <Tabs
         labels={tabs}
         active={activeTab}
@@ -625,6 +623,35 @@ export function Events({ go }: { go: Go }) {
       <Footer />
     </Shell>
   )
+}
+
+function PastEventGalleryManager({ onClose }: { onClose: () => void }) {
+  const gallery = usePastEventGallery()
+  const [caption, setCaption] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const upload = async (file: File | null) => {
+    if (!file) return
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      await uploadPastEventPhoto(file, caption)
+      setCaption(""); setMessage("Photo uploaded to Google Drive."); await gallery.refresh()
+    } catch (err) { setError(err instanceof Error ? err.message : "Upload failed.") }
+    finally { setBusy(false) }
+  }
+  const remove = async (id: string) => {
+    setBusy(true); setError(null); setMessage(null)
+    try { await deletePastEventPhoto(id); setMessage("Photo deleted from Google Drive."); await gallery.refresh() }
+    catch (err) { setError(err instanceof Error ? err.message : "Delete failed.") }
+    finally { setBusy(false) }
+  }
+  return <section className="rounded-[12px] border border-[#dddcd5] bg-white p-5 space-y-4">
+      <div className="flex items-start justify-between gap-4"><div><h2 className="text-[17px] font-semibold text-[#081d2b]">Past events gallery</h2><p className="mt-1 text-[12px] text-[#66757d]">Photos and videos are saved in the connected Google Drive folder. They are not stored in Supabase.</p></div><button className="white-button" onClick={onClose}>Close</button></div>
+    <div className="grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end"><Field label="Caption" value={caption} onChange={setCaption} /><label className="block"><span className="mb-2 block text-[12px] font-semibold">Add a photo or video</span><input className="static-field" type="file" accept="image/*,video/*" disabled={busy} onChange={(event) => { void upload(event.target.files?.[0] ?? null); event.currentTarget.value = "" }} /></label><span className="text-[11px] text-[#66757d]">Images up to 4 MB · videos up to 40 MB</span></div>
+    {message && <p className="text-[13px] text-[#276b55]">{message}</p>}{(error || gallery.error) && <p className="text-[13px] text-[#8f2f24]">{error || gallery.error}</p>}
+    {gallery.loading ? <p className="text-[13px] text-[#66757d]">Loading gallery…</p> : gallery.photos.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{gallery.photos.map((photo) => <article key={photo.id} className="overflow-hidden rounded-[8px] border border-[#dddcd5]">{photo.mimeType.startsWith("video/") ? <iframe className="h-[145px] w-full bg-[#081d2b]" src={photo.mediaUrl} title={photo.caption || photo.name} allow="autoplay; encrypted-media" allowFullScreen /> : <img className="h-[145px] w-full object-cover" src={photo.mediaUrl} alt={photo.caption || photo.name} />}<div className="space-y-2 p-3"><p className="line-clamp-2 text-[12px] text-[#081d2b]">{photo.caption || photo.name}</p><button className="text-[12px] text-[#b3382c]" disabled={busy} onClick={() => void remove(photo.id)}>Delete {photo.mimeType.startsWith("video/") ? "video" : "photo"}</button></div></article>)}</div> : <p className="text-[13px] text-[#66757d]">No past-event photos or videos have been added.</p>}
+  </section>
 }
 
 function Pagination({ text }: { text: string }) {

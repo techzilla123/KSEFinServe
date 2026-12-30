@@ -39,6 +39,7 @@ export interface Booking {
   zoomJoinUrl?: string
   zoomMeetingId?: string
   zoomStartUrl?: string
+  calendarEventId?: string
 }
 
 /** What the public form sends. */
@@ -256,7 +257,7 @@ function toBooking(row: Record<string, any>): Booking {
     contactMethod: row.contact_method ?? 'Email',
     source: row.source ?? '',
     route: row.route ?? 'Short form',
-    path: row.path ?? 'Wealth planning',
+    path: row.path ?? '',
     topic: row.topic ?? '',
     priorities: row.priorities ?? [],
     outcome: row.outcome ?? '',
@@ -275,6 +276,7 @@ function toBooking(row: Record<string, any>): Booking {
     zoomJoinUrl: row.zoom_join_url ?? undefined,
     zoomMeetingId: row.zoom_meeting_id ?? undefined,
     zoomStartUrl: row.zoom_start_url ?? undefined,
+    calendarEventId: row.calendar_event_id ?? undefined,
   }
 }
 
@@ -284,7 +286,7 @@ export interface BookingDirectory {
   error: string | null
   refresh: () => Promise<void>
   /** Store a new enquiry from the public form. */
-  submitBooking: (input: BookingInput) => Promise<{ error: string | null; reference?: string }>
+  submitBooking: (input: BookingInput, onZoomReady?: (joinUrl?: string) => void) => Promise<{ error: string | null; reference?: string }>
   updateStatus: (id: string, status: Booking['status']) => Promise<{ error: string | null }>
   saveNote: (id: string, note: string) => Promise<{ error: string | null }>
   deleteBooking: (id: string) => Promise<{ error: string | null }>
@@ -322,7 +324,7 @@ export function useBookings(): BookingDirectory {
     void refresh()
   }, [refresh])
 
-  const submitBooking = useCallback(async (input: BookingInput) => {
+  const submitBooking = useCallback(async (input: BookingInput, onZoomReady?: (joinUrl?: string) => void) => {
         // The reference is built from the current count so it stays readable.
         const { count } = await supabase
           .from('bookings')
@@ -394,6 +396,8 @@ export function useBookings(): BookingDirectory {
                                           }
                                         }
 
+                        onZoomReady?.(zoomJoinUrl)
+
                 // Create Google Calendar event (non-blocking)
                 if (input.availableDate && input.availableTime) {
                   try {
@@ -436,7 +440,7 @@ Reference: ${reference}
 Client: ${input.firstName.trim()} ${input.lastName.trim()}
 Email: ${input.email.trim()}
 Phone: ${input.phone.trim()}
-Path: ${input.path}
+${input.path ? `Discussion Path: ${input.path}\n` : ''}
 Topic: ${input.topic}
 Priorities: ${(input.priorities || []).join(', ')}
 Outcome: ${input.outcome}
@@ -449,7 +453,7 @@ Consent Updates: ${input.consentUpdates}${zoomJoinUrl ? `
 
 Zoom Meeting: ${zoomJoinUrl}` : ''}`
     
-                    await fetch(`/.netlify/functions/calendar`, {
+                    const calendarResponse = await fetch(`/.netlify/functions/calendar`, {
                                                   method: 'POST',
                                                   headers: { 'Content-Type': 'application/json' },
                                                   body: JSON.stringify({
@@ -457,8 +461,10 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
                                                     endTime,
                                                     summary: `KSEFinServe Session - ${input.firstName.trim()} ${input.lastName.trim()}`,
                                                     description,
+                                                    reference,
                                                   }),
                                                 })
+                    await calendarResponse.json()
                   } catch (calErr) {
                     console.error('Google Calendar booking failed:', calErr)
                   }
@@ -477,6 +483,7 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
                     city: input.city,
                     province: input.province,
                     country: input.country,
+                    route: input.route,
                     path: input.path,
                     topic: input.topic,
                     priorities: input.priorities,
@@ -506,9 +513,22 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id)
     if (err) return { error: err.message }
+    if (status === 'Cancelled') {
+      const booking = bookings.find((row) => row.id === id)
+      if (booking?.reference) {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const response = await fetch('/.netlify/functions/calendar', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', ...(sessionData.session?.access_token ? { Authorization: `Bearer ${sessionData.session.access_token}` } : {}) },
+          body: JSON.stringify({ reference: booking.reference }),
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) return { error: result.error ?? 'The booking was cancelled, but its Zoom or calendar meeting could not be removed.' }
+      }
+    }
     await refresh()
     return { error: null }
-  }, [refresh])
+  }, [bookings, refresh])
 
   const saveNote = useCallback(async (id: string, note: string) => {
     const { error: err } = await supabase
@@ -521,11 +541,23 @@ Zoom Meeting: ${zoomJoinUrl}` : ''}`
   }, [refresh])
 
   const deleteBooking = useCallback(async (id: string) => {
+    const booking = bookings.find((row) => row.id === id)
+    if (!booking) return { error: 'Booking not found. Refresh and try again.' }
+    const { error: statusError } = await supabase.from('bookings').update({ status: 'Cancelled', updated_at: new Date().toISOString() }).eq('id', id)
+    if (statusError) return { error: statusError.message }
+    const { data: sessionData } = await supabase.auth.getSession()
+    const response = await fetch('/.netlify/functions/calendar', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', ...(sessionData.session?.access_token ? { Authorization: `Bearer ${sessionData.session.access_token}` } : {}) },
+      body: JSON.stringify({ reference: booking.reference }),
+    })
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) return { error: result.error ?? 'The booking was cancelled, but the external meeting could not be removed.' }
     const { error: err } = await supabase.from('bookings').delete().eq('id', id)
     if (err) return { error: err.message }
     await refresh()
     return { error: null }
-  }, [refresh])
+  }, [bookings, refresh])
 
   return { bookings, loading, error, refresh, submitBooking, updateStatus, saveNote, deleteBooking }
 }

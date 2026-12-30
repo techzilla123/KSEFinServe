@@ -18,7 +18,7 @@ const GAP_MINUTES = 0; // no gap - only exact busy periods blocked
 // ===== SUPABASE CLIENT =====
 function getSupabase() {
   const url = process.env.VITE_SUPABASE_URL;
-  const key = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   return createClient(url, key);
 }
@@ -249,8 +249,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
   // CORS
   const headers = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Content-Type": "application/json",
   };
   
@@ -304,7 +304,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
     if (event.httpMethod === "POST") {
       // POST /calendar/book - create event
       const body = JSON.parse(event.body || "{}");
-      const { startTime, endTime, summary, description, attendees } = body;
+      const { startTime, endTime, summary, description, reference } = body;
       
       if (!startTime || !endTime) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "startTime and endTime required" }) };
@@ -320,6 +320,9 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
                 reminders: { useDefault: true },
               },
             });
+      if (reference && eventRes.data.id) {
+        await getSupabase()?.from("bookings").update({ calendar_event_id: eventRes.data.id }).eq("reference", reference);
+      }
       
       return {
         statusCode: 200,
@@ -330,6 +333,86 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
           htmlLink: eventRes.data.htmlLink,
         }),
       };
+    }
+
+    if (event.httpMethod === "DELETE") {
+      const body = JSON.parse(event.body || "{}");
+      const reference = String(body.reference || "").trim();
+      const authorization = event.headers?.authorization || event.headers?.Authorization || "";
+      const token = authorization.replace(/^Bearer\s+/i, "");
+      const database = getSupabase();
+      if (!reference || !token || !database) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: "A booking reference and authenticated admin session are required." }) };
+      }
+      const { data: userResult, error: authError } = await database.auth.getUser(token);
+      const metadata = userResult?.user?.user_metadata || {};
+      const permissions = Array.isArray(metadata.permissions) ? metadata.permissions : [];
+      if (authError || !userResult?.user || (metadata.role !== "Administrator" && !permissions.includes("bookings"))) {
+        return { statusCode: 403, headers, body: JSON.stringify({ error: "Only authorised booking admins can cancel meetings." }) };
+      }
+      const { data: booking, error: bookingError } = await database.from("bookings")
+        .select("status, calendar_event_id, zoom_meeting_id, available_time")
+        .eq("reference", reference)
+        .maybeSingle();
+      if (bookingError || !booking) {
+        return { statusCode: 404, headers, body: JSON.stringify({ error: "Booking record not found." }) };
+      }
+      if (booking.status !== "Cancelled") {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: "Mark the booking cancelled before removing its external meetings." }) };
+      }
+
+      let calendarEventIds: string[] = booking.calendar_event_id ? [booking.calendar_event_id] : [];
+      if (!calendarEventIds.length) {
+        const matches = await calendar.events.list({ calendarId, q: reference, maxResults: 30, singleEvents: true, fields: "items(id,description)" });
+        calendarEventIds = (matches.data.items || []).filter((item) => item.description?.includes(`Reference: ${reference}`)).map((item) => item.id).filter((id): id is string => !!id);
+      }
+      for (const eventId of calendarEventIds) {
+        try { await calendar.events.delete({ calendarId, eventId }); }
+        catch (error: any) { if (error?.code !== 404 && error?.response?.status !== 404) throw error; }
+      }
+
+      if (booking.zoom_meeting_id || booking.available_time) {
+        const zoomClientId = process.env.ZOOM_CLIENT_ID;
+        const zoomClientSecret = process.env.ZOOM_CLIENT_SECRET;
+        if (!zoomClientId || !zoomClientSecret) throw new Error("Zoom app credentials are missing; the meeting could not be cancelled.");
+        const { data: zoomToken, error: zoomTokenError } = await database.from("zoom_tokens")
+          .select("access_token, refresh_token, expires_at")
+          .eq("user_id", "admin@ksefinserve.com")
+          .single();
+        if (zoomTokenError || !zoomToken) throw new Error("No Zoom connection is available to cancel this meeting.");
+        let accessToken = zoomToken.access_token;
+        if (Date.now() >= zoomToken.expires_at - 5 * 60 * 1000) {
+          const refresh = await fetch(`https://zoom.us/oauth/token?grant_type=refresh_token&refresh_token=${encodeURIComponent(zoomToken.refresh_token)}`, {
+            method: "POST",
+            headers: { Authorization: `Basic ${Buffer.from(`${zoomClientId}:${zoomClientSecret}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
+          });
+          const refreshed = await refresh.json();
+          if (!refresh.ok || !refreshed.access_token) throw new Error("Zoom could not refresh its connection; the meeting could not be cancelled.");
+          accessToken = refreshed.access_token;
+          await database.from("zoom_tokens").update({ access_token: refreshed.access_token, refresh_token: refreshed.refresh_token, expires_at: Date.now() + refreshed.expires_in * 1000, updated_at: new Date().toISOString() }).eq("user_id", "admin@ksefinserve.com");
+        }
+        let zoomMeetingIds: string[] = booking.zoom_meeting_id ? [String(booking.zoom_meeting_id)] : [];
+        if (!zoomMeetingIds.length && booking.available_time) {
+          const dayBefore = new Date(booking.available_time);
+          const dayAfter = new Date(booking.available_time);
+          dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+          dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+          const from = dayBefore.toISOString().slice(0, 10);
+          const to = dayAfter.toISOString().slice(0, 10);
+          const listed = await fetch(`https://api.zoom.us/v2/users/me/meetings?type=scheduled&from=${from}&to=${to}&page_size=300`, { headers: { Authorization: `Bearer ${accessToken}` } });
+          const listing = await listed.json();
+          if (!listed.ok) throw new Error(`Zoom meetings could not be searched (${listed.status}).`);
+          zoomMeetingIds = (listing.meetings || []).filter((meeting: any) => String(meeting.topic || "").includes(reference)).map((meeting: any) => String(meeting.id));
+        }
+        for (const meetingId of zoomMeetingIds) {
+          const zoomDelete = await fetch(`https://api.zoom.us/v2/meetings/${encodeURIComponent(meetingId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (!zoomDelete.ok && zoomDelete.status !== 404) throw new Error(`Zoom meeting removal failed (${zoomDelete.status}).`);
+        }
+      }
+      return { statusCode: 200, headers, body: JSON.stringify({ success: true }) };
     }
     
     return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };

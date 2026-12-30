@@ -85,12 +85,12 @@ function bookingCalendarTitle(topic: string, path: string, userName: string, pri
   return `Discovery Call (${selectedTopic}) with ${userName} & KSEFinServe`;
 }
 
-function bookingCalendarUrl(title: string, startValue: string, reference?: string | null): string {
+function bookingCalendarUrl(title: string, startValue: string, reference?: string | null, zoomJoinUrl?: string): string {
   const start = new Date(startValue);
   const dates = Number.isFinite(start.getTime())
     ? `${start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}/${new Date(start.getTime() + 60 * 60 * 1000).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`
     : "";
-  const details = ["KSEFinServe appointment request pending approval.", reference ? `Reference: ${reference}` : ""].filter(Boolean).join("\n");
+  const details = ["KSEFinServe appointment request pending approval.", reference ? `Reference: ${reference}` : "", zoomJoinUrl ? `Zoom meeting: ${zoomJoinUrl}` : ""].filter(Boolean).join("\n");
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${dates}&details=${encodeURIComponent(details)}`;
 }
 
@@ -129,6 +129,8 @@ type Details = {
   consentUpdates: boolean;
   planningStage: string;
   timeframe: string;
+  zoomJoinUrl?: string;
+  zoomReady?: boolean;
 };
 
 const initialDetails: Details = {
@@ -793,7 +795,7 @@ function BookPage({
           </div>
           <SelectField label="What is most important to you?" value={quick.topic} onChange={updateQuick("topic")} required className="topic-select">
             <option value="" disabled>
-              Choose a topic
+              Choose your discussion topic
             </option>
             <option>Investment Strategies</option>
             <option>Retirement Planning</option>
@@ -1215,7 +1217,7 @@ function ReceivedPage({ details, reference, restart }: { details: Details; refer
           </div>
           <div className="confirmation-actions">
             <button className="primary" type="button" onClick={restart}>Return to KSEFinServe</button>
-            <button className="secondary" type="button" onClick={() => window.open(bookingCalendarUrl(calendarTitle, details.availableTime, reference), "_blank", "noopener,noreferrer")}>Add to calendar</button>
+            <button className="secondary" type="button" disabled={!details.zoomReady || !details.zoomJoinUrl} onClick={() => window.open(bookingCalendarUrl(calendarTitle, details.availableTime, reference, details.zoomJoinUrl), "_blank", "noopener,noreferrer")}>{!details.zoomReady ? "Preparing calendar link…" : details.zoomJoinUrl ? "Add to calendar" : "Zoom link unavailable"}</button>
           </div>
         </section>
         <figure>
@@ -1278,7 +1280,10 @@ export default function BookNowPage() {
         consentUpdates: data.consentUpdates,
         userTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       };
-    const result = await submitBooking(payload);
+    setDetails((current) => ({ ...current, zoomJoinUrl: undefined, zoomReady: false }));
+    const result = await submitBooking(payload, (zoomJoinUrl) => {
+      setDetails((current) => ({ ...current, zoomJoinUrl, zoomReady: true }));
+    });
     setSubmitting(false);
     if (result.error) {
       setSubmitError(result.error);
@@ -1314,7 +1319,7 @@ export default function BookNowPage() {
             contact: data.contact,
             topic: data.topic,
             route: data.route ?? "Short form",
-            path: data.path ?? (data.topic || "Wealth planning"),
+            path: "",
             question: data.note,
             availableDate: data.availableDate,
             availableTime: data.availableTime,
@@ -1326,6 +1331,8 @@ export default function BookNowPage() {
             country: data.country ?? "",
             consentContact: data.consentContact,
             consentUpdates: data.consentUpdates,
+            zoomJoinUrl: undefined,
+            zoomReady: false,
           };
           setDetails(next);
           void send(next);

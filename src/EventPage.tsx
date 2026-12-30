@@ -6,6 +6,7 @@ import {
   useEvents,
   type KseEvent,
 } from "./admin/eventsDirectory";
+import PastEventsGallery from "./PastEventsGallery";
 
 const assetPathPrefix = "/assets"
 /**
@@ -40,7 +41,7 @@ const imgCommunityConversation = `${assetPathPrefix}/ce1b2.png`
 const imgSharedInsight = `${assetPathPrefix}/cedac.png`
 const imgReflectiveMoment = `${assetPathPrefix}/d1795.png`
 const imgWorkshopNotes = `${assetPathPrefix}/dc38b.png`
-const imgKayodeSamsonElepePortrait = `${assetPathPrefix}/eab0f.png`
+const imgKayodeSamsonElepePortrait = `${assetPathPrefix}/image%20(2).png`
 const imgConnectionLandmark = `${assetPathPrefix}/b5153.png`
 const imgAYtmVideoInfoVideoTitle = `${assetPathPrefix}/51155.svg`
 const imgComponent2 = `${assetPathPrefix}/0699a.svg`
@@ -1738,6 +1739,7 @@ export default function EventPage({ onModeChange }: EventPageProps) {
                 />
               </div>
             </div>
+            <PastEventsGallery />
             <div
               className="bg-[#fffdfa] col-1 content-stretch flex flex-col gap-[40px] items-start ml-0 mt-[4766.48px] overflow-clip px-[80px] py-[96px] relative row-1 w-[1440px]"
               data-node-id="1:1092"
